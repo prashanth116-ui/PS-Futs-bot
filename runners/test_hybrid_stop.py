@@ -2,7 +2,7 @@
 import sys
 sys.path.insert(0, '.')
 from datetime import date, time as dt_time
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 
 tick_size = 0.25
 tick_value = 12.50

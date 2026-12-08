@@ -8,7 +8,7 @@ Usage:
 import sys
 sys.path.insert(0, '.')
 
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from runners.bar_storage import save_daily_bars
 
 

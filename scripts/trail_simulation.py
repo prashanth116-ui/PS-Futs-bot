@@ -20,7 +20,7 @@ from datetime import time as dt_time, datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from core.types import Bar
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from runners.run_v10_dual_entry import is_swing_high
 
 # ─── Trade parameters ────────────────────────────────────────────────

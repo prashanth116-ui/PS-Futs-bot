@@ -1,12 +1,32 @@
 """
 Local bar storage for deeper backtests.
 
-TradingView caps 3m bar history at ~6,800 bars (15 trading days).
-This module saves bars to CSV daily and merges local + live data
+Providers cap intraday history (Yahoo serves ~7 days of 1m, from which 3m is
+resampled). This module saves bars to CSV daily and merges local + live data
 to enable 30+ day backtests.
 
 Storage layout: data/bars/{symbol}/YYYY-MM-DD.csv
 CSV format matches data_loader.py: timestamp,open,high,low,close,volume,symbol,timeframe
+
+⚠️ PROVIDER BOUNDARY: 2026-12-08.
+CSVs dated on or before 2026-12-04 were written from TradingView (``ES1!``, the
+continuous contract). Everything from 2026-12-08 is Yahoo (``ES=F``, front
+month). The two roll on different schedules, so absolute levels do not agree
+across the boundary — a backtest spanning it splices two contract series, and
+levels-based logic (FVG boundaries, swing highs/lows, stop distances) will not
+reproduce from either provider alone. Volume differs too, which moves
+elliott_wave's volume-SMA confirmation.
+
+Do NOT purge the TradingView-era files to "clean" this. Yahoo cannot replace
+them: they hold ~86 days of 3m bars and Yahoo can only supply ~7. Purging
+destroys history that is not recoverable.
+
+The splice is bounded and self-healing instead. ``save_daily_bars`` is
+idempotent (it skips dates that already have a CSV, so TradingView files are
+never rewritten), and loads filter at _MAX_RETENTION_DAYS. The last
+TradingView file is dated 2026-12-04, so the mixed window closes on
+2027-03-04, after which every loaded bar is Yahoo. Until then, prefer
+backtest windows that sit entirely on one side of 2026-12-08.
 """
 from __future__ import annotations
 
@@ -16,13 +36,36 @@ from pathlib import Path
 
 from core.types import Bar
 from runners.data_loader import load_csv_bars
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 
 # Root directory for bar storage
 _BARS_DIR = Path(__file__).parent.parent / "data" / "bars"
 
 # Maximum retention period — CSVs older than this are deleted on save
 _MAX_RETENTION_DAYS = 90  # 3 months
+
+# First date whose stored bars come from Yahoo rather than TradingView.
+# See the provider-boundary note in the module docstring.
+PROVIDER_BOUNDARY = date(2026, 12, 8)
+
+
+def bar_provider(ts: datetime | date) -> str:
+    """Which provider a stored bar at this timestamp came from."""
+    d = ts.date() if isinstance(ts, datetime) else ts
+    return "yahoo" if d >= PROVIDER_BOUNDARY else "tradingview"
+
+
+def spans_provider_boundary(bars: list[Bar]) -> bool:
+    """
+    True if a bar list crosses 2026-12-08 and therefore mixes contract series.
+
+    Call this before trusting a backtest result: a window straddling the
+    boundary is not reproducible from either provider.
+    """
+    if not bars:
+        return False
+    providers = {bar_provider(b.timestamp) for b in bars}
+    return len(providers) > 1
 
 
 def save_daily_bars(symbol: str, bars: list[Bar]) -> list[Path]:

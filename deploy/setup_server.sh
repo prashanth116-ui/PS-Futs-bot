@@ -36,7 +36,7 @@ source venv/bin/activate
 # Install Python packages
 echo "[5/6] Installing Python packages..."
 pip install --upgrade pip
-pip install tvdatafeed pandas numpy pyyaml requests websocket-client
+pip install pandas numpy pyyaml requests yfinance
 
 # Create logs directory
 mkdir -p logs

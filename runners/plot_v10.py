@@ -18,7 +18,7 @@ from version import STRATEGY_VERSION
 
 import matplotlib.pyplot as plt
 from datetime import time as dt_time
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from runners.run_v10_dual_entry import run_session_v10
 from runners.run_v10_equity import run_session_v10_equity
 from runners.symbol_defaults import get_symbol_config, get_session_v10_kwargs, get_session_v10_equity_kwargs, is_futures as _is_futures

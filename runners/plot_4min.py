@@ -6,7 +6,7 @@ sys.path.insert(0, '.')
 import matplotlib.pyplot as plt
 from datetime import time as dt_time
 from collections import namedtuple
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from runners.run_v10_dual_entry import run_session_v10, calculate_ema
 
 Bar = namedtuple('Bar', ['timestamp', 'open', 'high', 'low', 'close', 'volume'])

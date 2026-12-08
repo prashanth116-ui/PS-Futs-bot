@@ -62,7 +62,7 @@ source venv/bin/activate
 
 # Install dependencies
 pip install --upgrade pip
-pip install tvdatafeed pandas numpy pyyaml requests websocket-client
+pip install pandas numpy pyyaml requests yfinance
 
 # Test the setup
 python -m runners.run_v10_equity SPY 500

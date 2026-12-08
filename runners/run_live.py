@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Optional, Dict, List
 from zoneinfo import ZoneInfo
 
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from runners.run_v10_dual_entry import run_session_v10, is_swing_high, is_swing_low
 from strategies.ict.signals.fvg import detect_fvgs, update_fvg_mitigation
 from strategies.ict.signals.sweep import find_swing_highs, find_swing_lows, detect_sweeps, SessionLevels

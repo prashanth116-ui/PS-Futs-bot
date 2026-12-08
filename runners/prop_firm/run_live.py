@@ -29,7 +29,7 @@ from runners.prop_firm.risk_manager import RiskManager, create_default_risk_mana
 from runners.prop_firm.symbol_defaults import get_live_futures_config, get_session_v10_kwargs, get_symbol_config, FUTURES_DEFAULTS
 
 # Shared imports (unchanged)
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from strategies.ict.signals.fvg import detect_fvgs, update_fvg_mitigation
 from runners.tradovate_client import TradovateClient, create_client
 from runners.order_manager import OrderManager

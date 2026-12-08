@@ -32,7 +32,7 @@ sys.path.insert(0, '.')
 from version import STRATEGY_VERSION
 
 from datetime import date, time as dt_time, timedelta
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from runners.run_v10_dual_entry import (
     calculate_ema,
     calculate_adx,

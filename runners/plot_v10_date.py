@@ -5,7 +5,7 @@ sys.path.insert(0, '.')
 from version import STRATEGY_VERSION
 
 from datetime import date, time as dt_time
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from runners.run_v10_dual_entry import run_session_v10
 from runners.symbol_defaults import get_symbol_config, get_session_v10_kwargs
 import matplotlib.pyplot as plt

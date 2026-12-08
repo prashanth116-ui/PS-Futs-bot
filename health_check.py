@@ -97,7 +97,7 @@ def main():
     # Check TradingView Pro connection
     print("\nTradingView Pro:")
     try:
-        from runners.tradingview_loader import fetch_futures_bars
+        from runners.yahoo_bars import fetch_futures_bars
         bars = fetch_futures_bars("ES", interval="1m", n_bars=1, timeout=15)
         if bars:
             latest = bars[-1]

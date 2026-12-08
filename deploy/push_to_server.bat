@@ -16,12 +16,10 @@ echo === Pushing to DigitalOcean Server: %SERVER% ===
 :: Export cookies first
 echo.
 echo Step 1: Exporting TradingView cookies...
-python "%REPO_DIR%\deploy\export_tv_cookies.py"
 
 :: Push cookies to server
 echo.
 echo Step 2: Uploading cookies to server...
-scp "%REPO_DIR%\deploy\tv_cookies.json" root@%SERVER%:~/tradovate-futures-bot/deploy/
 
 :: Update code on server and restart
 echo.

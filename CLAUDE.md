@@ -148,7 +148,7 @@ python -m runners.run_live --live --symbols ES MES            # Live (real money
 
 ### Live Monitoring
 ```bash
-python -m runners.run_tv_live    # TradingView live monitor
+python -m runners.run_yf_live    # Yahoo live monitor
 python -m runners.tv_login       # Re-authenticate TradingView
 ```
 

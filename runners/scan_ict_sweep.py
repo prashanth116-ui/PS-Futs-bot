@@ -30,7 +30,7 @@ import traceback
 from datetime import datetime, date, time as dt_time
 from typing import Optional
 
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from runners.notifier import TelegramNotifier
 from strategies.ict_sweep.strategy import ICTSweepStrategy, TradeSetup, SetupState
 

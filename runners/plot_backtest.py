@@ -1,13 +1,13 @@
 """
 Plot backtest signals on price chart with P/L tracking.
 
-Uses TradingView data via tvDatafeed.
+Uses Yahoo Finance data via yahoo_bars.
 """
 from __future__ import annotations
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 from datetime import date, time as dt_time
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from strategies.factory import build_ict_from_yaml
 
 

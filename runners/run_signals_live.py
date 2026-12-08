@@ -12,7 +12,7 @@ sys.path.insert(0, '.')
 
 import time
 from datetime import datetime, time as dt_time
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from strategies.ict.signals.fvg import detect_fvgs, update_all_fvg_mitigations
 
 

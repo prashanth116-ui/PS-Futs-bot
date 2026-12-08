@@ -2,7 +2,7 @@
 import sys
 sys.path.insert(0, '.')
 from datetime import date, time as dt_time, timedelta
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from strategies.ict_sweep.strategy import ICTSweepStrategy, TradeSetup
 
 

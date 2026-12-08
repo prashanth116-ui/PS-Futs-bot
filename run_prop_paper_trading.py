@@ -83,7 +83,7 @@ def run_health_check():
     core_imports = [
         ("core.types", "Signal, Direction, Bar"),
         ("strategies.ict.ict_strategy", "ICTStrategy"),
-        ("runners.tradingview_loader", "fetch_futures_bars"),
+        ("runners.yahoo_bars", "fetch_futures_bars"),
         ("runners.prop_firm.run_live", "LiveTrader"),
     ]
 
@@ -100,7 +100,7 @@ def run_health_check():
     # Check 2: TradingView Pro connectivity
     log("  Checking TradingView Pro connection...")
     try:
-        from runners.tradingview_loader import fetch_futures_bars
+        from runners.yahoo_bars import fetch_futures_bars
         bars = fetch_futures_bars("ES", interval="1m", n_bars=1, timeout=30)
         if bars:
             latest = bars[-1]

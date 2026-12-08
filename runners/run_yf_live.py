@@ -13,7 +13,7 @@ from datetime import datetime
 import yfinance as yf
 
 from core.types import Bar
-from runners.run_today import calculate_ema, calculate_adx, is_in_killzone
+from runners.indicators import calculate_ema, calculate_adx, is_in_killzone
 
 # Configuration
 SYMBOLS = [

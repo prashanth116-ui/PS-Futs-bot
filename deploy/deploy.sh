@@ -36,9 +36,6 @@ rsync -avz --progress \
     requirements.txt \
     "$DROPLET_USER@$DROPLET_IP:$APP_DIR/"
 
-# Sync TradingView cookies
-echo "Syncing TradingView session..."
-rsync -avz ~/.tvdatafeed/ "$DROPLET_USER@$DROPLET_IP:~/.tvdatafeed/"
 
 echo ""
 echo "Deploy complete!"

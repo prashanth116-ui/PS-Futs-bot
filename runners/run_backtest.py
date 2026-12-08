@@ -1,7 +1,7 @@
 """
 Backtest ICT Strategy for a specific trading session.
 
-Uses TradingView data via tvDatafeed.
+Uses Yahoo Finance data via yahoo_bars.
 """
 from __future__ import annotations
 from datetime import date
@@ -26,7 +26,7 @@ def run_backtest(symbols: list[str], session_date: date, interval: str = "3m"):
 
         # Fetch ALL data (including overnight/previous day) for key level calculation
         print(f"Fetching {interval} data for {symbol} from TradingView...")
-        from runners.tradingview_loader import fetch_futures_bars
+        from runners.yahoo_bars import fetch_futures_bars
         all_bars = fetch_futures_bars(
             symbol=symbol,
             interval=interval,

@@ -73,7 +73,7 @@ python -m runners.backtest_multiday ES 30
 python -m runners.backtest_multiday NQ 30
 
 # Run TradingView live monitor
-python -m runners.run_tv_live
+python -m runners.run_yf_live
 
 # If session expires, re-authenticate via browser:
 python -m runners.tv_login

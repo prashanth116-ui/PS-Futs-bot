@@ -20,7 +20,7 @@ from datetime import time as dt_time, timedelta
 
 import yaml
 
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from strategies.ict_sweep.strategy import ICTSweepStrategy, TradeEntry
 from strategies.ict_sweep.trade_sim import simulate_trade
 from strategies.ict_sweep.filters.session import get_session_name

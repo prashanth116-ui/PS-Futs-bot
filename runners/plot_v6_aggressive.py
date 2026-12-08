@@ -11,7 +11,7 @@ sys.path.insert(0, '.')
 
 import matplotlib.pyplot as plt
 from datetime import time as dt_time
-from runners.tradingview_loader import fetch_futures_bars
+from runners.yahoo_bars import fetch_futures_bars
 from strategies.ict.signals.fvg import detect_fvgs
 
 

@@ -33,8 +33,6 @@ chmod +x deploy/*.sh
 ```batch
 :: First, make sure you're logged into TradingView in Chrome
 :: Then run:
-python deploy/export_tv_cookies.py
-scp deploy/tv_cookies.json root@YOUR_DROPLET_IP:~/tradovate-futures-bot/deploy/
 ```
 
 ### 4. Start paper trading (on server)
@@ -53,13 +51,11 @@ scp deploy/tv_cookies.json root@YOUR_DROPLET_IP:~/tradovate-futures-bot/deploy/
 | `./deploy/stop_paper.sh` | Stop paper trading |
 | `./deploy/logs.sh` | View live logs |
 | `sudo systemctl status paper-trading` | Check status |
-| `./deploy/import_tv_cookies.sh` | Import cookies manually |
 
 ### On Local PC (Windows)
 | Command | Description |
 |---------|-------------|
 | `deploy\push_to_server.bat IP` | Push cookies + update + restart |
-| `python deploy/export_tv_cookies.py` | Export TV cookies |
 
 ---
 

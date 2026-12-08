@@ -28,8 +28,6 @@ source venv/bin/activate
 echo "Installing Python dependencies..."
 pip install --upgrade pip
 pip install pandas numpy python-dotenv pytz requests pyyaml yfinance websockets
-# tvDatafeed must be installed from GitHub (not on PyPI)
-pip install https://github.com/rongardF/tvdatafeed/archive/main.zip
 
 # Create logs directory
 mkdir -p logs/paper_trading
@@ -81,7 +79,6 @@ echo "=========================================="
 echo ""
 echo "Next steps:"
 echo "1. Copy your project files to $APP_DIR"
-echo "2. Copy TradingView cookies to ~/.tvdatafeed/"
 echo "3. Enable and start the timer:"
 echo "   sudo systemctl enable paper-trading.timer"
 echo "   sudo systemctl start paper-trading.timer"

@@ -1,8 +1,18 @@
 """
-TradingView Price Ticker Server.
+Price Ticker Server.
 
-Fetches real-time prices from TradingView Pro and serves them via HTTP.
+Fetches prices and bars from Yahoo Finance and serves them via HTTP.
 Runs on the droplet as a lightweight always-on service (port 8080).
+
+Previously backed by tvDatafeed (an unofficial TradingView scraper). Polling
+5 symbols every 30s plus 13 bar datasets from a datacenter IP on a long-lived
+session cookie got the TradingView account banned on 2026-12-08. The data layer
+now lives in runners/yahoo_bars.py; see its docstring for the two places Yahoo
+is not equivalent (no continuous contracts, no native 4h interval).
+
+HTTP contract is unchanged: /prices.json still returns {ok, ts, data} and /bars
+still returns {ok, bars, ...} with identical bar keys, so ict-dashboard needs
+no change.
 
 Endpoints:
   GET /prices.json  — current prices for ES, NQ, GC, CL, DXY
@@ -29,34 +39,30 @@ from urllib.parse import urlparse, parse_qs
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from runners.tradingview_loader import _get_tv_client, _fetch_with_timeout
-from tvDatafeed import Interval
+from runners.yahoo_bars import fetch_bars, fetch_last_prices, fetch_prev_closes
 
 # ── Symbol config ──────────────────────────────────────────────────────
-TICKER_SYMBOLS = {
-    "ES": {"tv_symbol": "ES1!", "exchange": "CME_MINI"},
-    "NQ": {"tv_symbol": "NQ1!", "exchange": "CME_MINI"},
-    "GC": {"tv_symbol": "GC1!", "exchange": "COMEX"},
-    "CL": {"tv_symbol": "CL1!", "exchange": "NYMEX"},
-    "DXY": {"tv_symbol": "DXY", "exchange": "TVC"},
-}
+# Yahoo tickers live in yahoo_bars.YF_SYMBOLS; these are our internal ids.
+TICKER_SYMBOLS = ["ES", "NQ", "GC", "CL", "DXY"]
 
 # ── Bar datasets config ───────────────────────────────────────────────
+# Keys are "<symbol>_<interval>" and are parsed into _BAR_KEY_MAP below, so the
+# interval half must stay a key of yahoo_bars.INTERVAL_SPECS.
 BAR_DATASETS = {
-    "ES_daily":   {"tv_symbol": "ES1!", "exchange": "CME_MINI", "interval": Interval.in_daily,  "n_bars": 260, "refresh": 1800},
-    "NQ_daily":   {"tv_symbol": "NQ1!", "exchange": "CME_MINI", "interval": Interval.in_daily,  "n_bars": 260, "refresh": 1800},
-    "ES_weekly":  {"tv_symbol": "ES1!", "exchange": "CME_MINI", "interval": Interval.in_weekly, "n_bars": 110, "refresh": 7200},
-    "NQ_weekly":  {"tv_symbol": "NQ1!", "exchange": "CME_MINI", "interval": Interval.in_weekly, "n_bars": 110, "refresh": 7200},
-    "VIX_daily":  {"tv_symbol": "VIX",  "exchange": "TVC",      "interval": Interval.in_daily,  "n_bars": 260, "refresh": 1800},
-    "SPY_daily":  {"tv_symbol": "SPY",  "exchange": "AMEX",     "interval": Interval.in_daily,  "n_bars": 260, "refresh": 1800},
-    "RSP_daily":  {"tv_symbol": "RSP",  "exchange": "AMEX",     "interval": Interval.in_daily,  "n_bars": 260, "refresh": 1800},
-    # Intraday bars for HTF bias (4H, 1H, 15M)
-    "ES_4h":      {"tv_symbol": "ES1!", "exchange": "CME_MINI", "interval": Interval.in_4_hour,    "n_bars": 100, "refresh": 1800},
-    "ES_1h":      {"tv_symbol": "ES1!", "exchange": "CME_MINI", "interval": Interval.in_1_hour,    "n_bars": 100, "refresh": 900},
-    "ES_15m":     {"tv_symbol": "ES1!", "exchange": "CME_MINI", "interval": Interval.in_15_minute, "n_bars": 100, "refresh": 600},
-    "NQ_4h":      {"tv_symbol": "NQ1!", "exchange": "CME_MINI", "interval": Interval.in_4_hour,    "n_bars": 100, "refresh": 1800},
-    "NQ_1h":      {"tv_symbol": "NQ1!", "exchange": "CME_MINI", "interval": Interval.in_1_hour,    "n_bars": 100, "refresh": 900},
-    "NQ_15m":     {"tv_symbol": "NQ1!", "exchange": "CME_MINI", "interval": Interval.in_15_minute, "n_bars": 100, "refresh": 600},
+    "ES_daily":   {"symbol": "ES",  "interval": "daily",  "n_bars": 260, "refresh": 1800},
+    "NQ_daily":   {"symbol": "NQ",  "interval": "daily",  "n_bars": 260, "refresh": 1800},
+    "ES_weekly":  {"symbol": "ES",  "interval": "weekly", "n_bars": 110, "refresh": 7200},
+    "NQ_weekly":  {"symbol": "NQ",  "interval": "weekly", "n_bars": 110, "refresh": 7200},
+    "VIX_daily":  {"symbol": "VIX", "interval": "daily",  "n_bars": 260, "refresh": 1800},
+    "SPY_daily":  {"symbol": "SPY", "interval": "daily",  "n_bars": 260, "refresh": 1800},
+    "RSP_daily":  {"symbol": "RSP", "interval": "daily",  "n_bars": 260, "refresh": 1800},
+    # Intraday bars for HTF bias (4H, 1H, 15M). 4h is resampled from Yahoo 1h.
+    "ES_4h":      {"symbol": "ES",  "interval": "4h",  "n_bars": 100, "refresh": 1800},
+    "ES_1h":      {"symbol": "ES",  "interval": "1h",  "n_bars": 100, "refresh": 900},
+    "ES_15m":     {"symbol": "ES",  "interval": "15m", "n_bars": 100, "refresh": 600},
+    "NQ_4h":      {"symbol": "NQ",  "interval": "4h",  "n_bars": 100, "refresh": 1800},
+    "NQ_1h":      {"symbol": "NQ",  "interval": "1h",  "n_bars": 100, "refresh": 900},
+    "NQ_15m":     {"symbol": "NQ",  "interval": "15m", "n_bars": 100, "refresh": 600},
 }
 
 # Map request params to dataset key: (symbol, interval) -> dataset key
@@ -145,38 +151,15 @@ def _save_bars_to_disk(key, bars):
         print(f"[bars] Could not save {key} to disk: {e}", flush=True)
 
 
-def _fetch_bar_dataset(tv, key, cfg):
-    """Fetch a single bar dataset from TradingView."""
+def _fetch_bar_dataset(key, cfg):
+    """Fetch a single bar dataset from Yahoo."""
     try:
-        df = _fetch_with_timeout(
-            tv=tv,
-            symbol=cfg["tv_symbol"],
-            exchange=cfg["exchange"],
-            interval=cfg["interval"],
-            n_bars=cfg["n_bars"],
-            timeout=30,
-        )
-        if df is None or df.empty:
+        bars = fetch_bars(cfg["symbol"], cfg["interval"], cfg["n_bars"])
+        if not bars:
+            # Leave the existing cache in place rather than blanking it — a
+            # transient Yahoo failure should not take the dataset offline.
             print(f"[bars] {key}: no data returned", flush=True)
             return None
-
-        bars = []
-        for idx, row in df.iterrows():
-            # idx is a datetime index from tvDatafeed
-            dt = idx
-            bar = {
-                "date": dt.strftime("%Y-%m-%d"),
-                "ts": int(dt.timestamp()),
-                "open": float(row["open"]),
-                "high": float(row["high"]),
-                "low": float(row["low"]),
-                "close": float(row["close"]),
-                "volume": int(row["volume"]) if row.get("volume") else 0,
-            }
-            # Include datetime for intraday bars
-            if cfg["interval"] not in (Interval.in_daily, Interval.in_weekly):
-                bar["datetime"] = dt.strftime("%Y-%m-%d %H:%M:%S")
-            bars.append(bar)
 
         with _bar_lock:
             _bar_data[key] = bars
@@ -194,7 +177,6 @@ def _bar_fetcher_loop():
     """Background thread: fetch bar datasets on their individual refresh schedules."""
     # Initial fetch of all datasets
     print("[bars] Starting initial bar fetch for all datasets...", flush=True)
-    tv = _get_tv_client()
     for key, cfg in BAR_DATASETS.items():
         # Skip if loaded from disk and still fresh
         with _bar_lock:
@@ -203,8 +185,8 @@ def _bar_fetcher_loop():
         if age < cfg["refresh"] and key in _bar_data:
             print(f"[bars] {key}: disk cache still fresh ({age:.0f}s old), skipping", flush=True)
             continue
-        _fetch_bar_dataset(tv, key, cfg)
-        time.sleep(2)  # small delay between fetches to avoid rate limiting
+        _fetch_bar_dataset(key, cfg)
+        time.sleep(2)  # small delay between fetches to stay polite to Yahoo
 
     print("[bars] Initial bar fetch complete", flush=True)
 
@@ -216,79 +198,50 @@ def _bar_fetcher_loop():
                 with _bar_lock:
                     last_ts = _bar_fetch_times.get(key, 0)
                 if now - last_ts >= cfg["refresh"]:
-                    tv = _get_tv_client()
-                    _fetch_bar_dataset(tv, key, cfg)
+                    _fetch_bar_dataset(key, cfg)
                     time.sleep(2)
         except Exception as e:
             print(f"[bars] Fetcher loop error: {e}", flush=True)
 
 
 def _fetch_daily_closes():
-    """Fetch daily bars to get previous close for % change calculation."""
+    """Fetch previous daily closes for the % change calculation."""
     global _daily_closes, _last_daily_fetch_time
     print("[ticker] Fetching daily bars for previous close...", flush=True)
 
-    tv = _get_tv_client()
-    closes = {}
+    closes = fetch_prev_closes(TICKER_SYMBOLS)
+    for sym_id in TICKER_SYMBOLS:
+        if sym_id in closes:
+            print(f"  {sym_id}: prev close = {closes[sym_id]}", flush=True)
+        else:
+            print(f"  {sym_id}: not enough daily bars", flush=True)
 
-    for sym_id, cfg in TICKER_SYMBOLS.items():
-        try:
-            df = _fetch_with_timeout(
-                tv=tv,
-                symbol=cfg["tv_symbol"],
-                exchange=cfg["exchange"],
-                interval=Interval.in_daily,
-                n_bars=5,
-                timeout=15,
-            )
-            if df is not None and len(df) >= 2:
-                # Second-to-last row is previous day's close
-                prev_close = float(df.iloc[-2]["close"])
-                closes[sym_id] = prev_close
-                print(f"  {sym_id}: prev close = {prev_close}", flush=True)
-            else:
-                print(f"  {sym_id}: not enough daily bars", flush=True)
-        except Exception as e:
-            print(f"  {sym_id}: daily fetch error: {e}", flush=True)
-
-    _daily_closes = closes
+    # Keep the last good values if Yahoo returned nothing: a blank map would
+    # zero out every pct on the dashboard until the next hourly refresh.
+    if closes:
+        _daily_closes = closes
     _last_daily_fetch_time = time.time()
     print(f"[ticker] Daily closes loaded for {len(closes)} symbols", flush=True)
 
 
 def _fetch_prices():
-    """Fetch current prices from TradingView using 1-min bars."""
+    """Fetch current prices from Yahoo (one batched request for all symbols)."""
     global _prices, _last_fetch_time
 
-    tv = _get_tv_client()
     new_prices = {}
-
-    for sym_id, cfg in TICKER_SYMBOLS.items():
-        try:
-            df = _fetch_with_timeout(
-                tv=tv,
-                symbol=cfg["tv_symbol"],
-                exchange=cfg["exchange"],
-                interval=Interval.in_1_minute,
-                n_bars=3,
-                timeout=15,
-            )
-            if df is not None and not df.empty:
-                price = float(df.iloc[-1]["close"])
-                prev_close = _daily_closes.get(sym_id)
-                if prev_close and prev_close != 0:
-                    chg = price - prev_close
-                    pct = (chg / prev_close) * 100
-                else:
-                    chg = 0
-                    pct = 0
-                new_prices[sym_id] = {
-                    "price": price,
-                    "pct": round(pct, 3),
-                    "up": chg >= 0,
-                }
-        except Exception as e:
-            print(f"[ticker] Error fetching {sym_id}: {e}", flush=True)
+    for sym_id, price in fetch_last_prices(TICKER_SYMBOLS).items():
+        prev_close = _daily_closes.get(sym_id)
+        if prev_close:
+            chg = price - prev_close
+            pct = (chg / prev_close) * 100
+        else:
+            chg = 0
+            pct = 0
+        new_prices[sym_id] = {
+            "price": price,
+            "pct": round(pct, 3),
+            "up": chg >= 0,
+        }
 
     if new_prices:
         now = time.time()
@@ -366,7 +319,7 @@ class TickerHandler(BaseHTTPRequestHandler):
 
         payload = json.dumps({
             "ok": True,
-            "source": "tradingview",
+            "source": "yahoo",
             "ts": ts,
             "data": data,
         })
@@ -435,7 +388,7 @@ class TickerHandler(BaseHTTPRequestHandler):
 
         payload = json.dumps({
             "ok": True,
-            "source": "tradingview",
+            "source": "yahoo",
             "symbol": symbol.upper(),
             "interval": interval.lower(),
             "count": len(bars),
@@ -527,12 +480,12 @@ _start_time = time.time()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="TradingView Price Ticker Server")
+    parser = argparse.ArgumentParser(description="Price Ticker Server (Yahoo Finance)")
     parser.add_argument("--port", type=int, default=8080, help="HTTP port (default: 8080)")
     args = parser.parse_args()
 
-    print(f"[ticker] Starting TradingView Price Ticker Server on port {args.port}", flush=True)
-    print(f"[ticker] Price symbols: {', '.join(TICKER_SYMBOLS.keys())}", flush=True)
+    print(f"[ticker] Starting Price Ticker Server (Yahoo) on port {args.port}", flush=True)
+    print(f"[ticker] Price symbols: {', '.join(TICKER_SYMBOLS)}", flush=True)
     print(f"[ticker] Bar datasets: {', '.join(BAR_DATASETS.keys())}", flush=True)
 
     # Load cached data from disk so HTTP serves immediately
